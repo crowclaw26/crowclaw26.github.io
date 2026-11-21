@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>SKI GAME</title>
   <link rel="icon" href="favicon.ico" type="image/x-icon" />
   <style>
@@ -13,12 +13,18 @@
     html, body {
       width: 100%;
       height: 100%;
+      height: 100dvh;
       overflow: hidden;
       background: #0a0a1a;
       font-family: 'Press Start 2P', monospace;
       image-rendering: pixelated;
       image-rendering: crisp-edges;
       touch-action: none;
+      overscroll-behavior: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
     }
 
     #game-container {
@@ -65,22 +71,38 @@
       left: 0;
       right: 0;
       z-index: 40;
-      padding: 16px 20px;
+      padding: calc(12px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px)) 12px calc(16px + env(safe-area-inset-left, 0px));
       display: none;
       justify-content: space-between;
       align-items: flex-start;
+      gap: 8px;
       color: #fff;
       text-shadow: 3px 3px 0 #000;
-      font-size: 11px;
+      font-size: clamp(9px, 2.5vw, 11px);
       line-height: 1.8;
       pointer-events: none;
     }
 
-    #hud .left, #hud .right { min-width: 140px; }
+    #hud .left, #hud .right { min-width: 0; flex-shrink: 0; }
     #hud .right { text-align: right; }
     #hud .center {
       text-align: center;
       flex: 1;
+    }
+
+    @media (max-width: 600px) {
+      #hud {
+        padding: calc(10px + env(safe-area-inset-top, 0px)) calc(12px + env(safe-area-inset-right, 0px)) 10px calc(12px + env(safe-area-inset-left, 0px));
+      }
+      #hud .center {
+        position: fixed;
+        top: calc(56px + env(safe-area-inset-top, 0px));
+        left: 50%;
+        transform: translateX(-50%);
+        width: 92vw;
+        text-align: center;
+        pointer-events: none;
+      }
     }
 
     #lives > span {
@@ -126,7 +148,9 @@
       transform: translateX(-50%);
       z-index: 46;
       color: #00ff88;
-      font-size: 16px;
+      font-size: clamp(11px, 3.6vw, 16px);
+      max-width: 92vw;
+      width: 92vw;
       text-shadow: 3px 3px 0 #000, 0 0 14px #00ff88;
       display: none;
       pointer-events: none;
@@ -142,12 +166,30 @@
       transform: translateX(-50%);
       z-index: 45;
       color: #ffee00;
-      font-size: 18px;
+      font-size: clamp(10px, 3.2vw, 18px);
+      max-width: 92vw;
+      text-align: center;
+      line-height: 1.5;
       text-shadow: 3px 3px 0 #000, 0 0 12px #ffaa00;
       display: none;
       pointer-events: none;
       letter-spacing: 2px;
       animation: pulse 0.4s ease-in-out infinite alternate;
+    }
+
+    #crouch-banner {
+      position: fixed;
+      bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 45;
+      font-size: clamp(9px, 2.8vw, 13px);
+      color: #55ff77;
+      text-shadow: 2px 2px 0 #000, 0 0 10px #55ff77;
+      display: none;
+      pointer-events: none;
+      text-align: center;
+      max-width: 92vw;
     }
 
     @keyframes pulse {
@@ -290,6 +332,55 @@
       box-shadow: 2px 2px 0 #000;
     }
 
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .btn-row .btn {
+      margin-top: 0;
+    }
+
+    .ctrl-btn {
+      position: fixed;
+      z-index: 100;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 9px;
+      min-height: 44px;
+      min-width: 44px;
+      padding: 10px 12px;
+      color: #fff;
+      border: 3px solid #fff;
+      box-shadow: 3px 3px 0 #000;
+      cursor: pointer;
+      image-rendering: pixelated;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: manipulation;
+    }
+
+    #mute-btn {
+      bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+      right: calc(16px + env(safe-area-inset-right, 0px));
+      background: #ff6b9d;
+    }
+
+    #mute-btn.muted {
+      background: #3a3a5c;
+      color: #bbb;
+    }
+
+    #pause-btn {
+      bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+      left: calc(16px + env(safe-area-inset-left, 0px));
+      background: #4488cc;
+      display: none;
+    }
+
     .score-big {
       font-size: 22px;
       color: #ffee00;
@@ -331,6 +422,7 @@
   <div id="vignette"></div>
   <div id="crash-flash"></div>
   <div id="air-banner">AIR TIME!</div>
+  <div id="crouch-banner">CROUCHED — SWIPE UP TO JUMP</div>
 
   <div id="hud">
     <div class="left">
@@ -346,7 +438,8 @@
     </div>
   </div>
   <div id="level-up-banner">LEVEL UP!</div>
-  <button id="mute-btn" style="position:fixed;bottom:16px;right:16px;z-index:100;font-family:'Press Start 2P', monospace;font-size:8px;background:#ff6b9d;color:#fff;border:3px solid #fff;padding:6px 10px;box-shadow:3px 3px 0 #000;cursor:pointer;image-rendering:pixelated;">MUSIC: ON</button>
+  <button id="pause-btn" class="ctrl-btn">PAUSE</button>
+  <button id="mute-btn" class="ctrl-btn">MUSIC: ON</button>
 
   <!-- Title menu -->
   <div id="menu" class="menu">
@@ -361,6 +454,18 @@
     </div>
   </div>
 
+  <!-- Pause menu -->
+  <div id="pause-menu" class="menu hidden" style="background: rgba(16, 10, 36, 0.82);">
+    <div class="menu-content">
+      <h1>PAUSED</h1>
+      <p>TAKE A BREATHER</p>
+      <div class="btn-row">
+        <button class="btn" id="resume-btn">RESUME</button>
+        <button class="btn" id="pause-menu-btn" style="background:#4488cc;">MENU</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Game over menu -->
   <div id="gameover" class="menu hidden">
     <div class="menu-content">
@@ -369,8 +474,10 @@
       <p>YOUR SCORE</p>
       <div class="score-big" id="final-score">0</div>
       <p class="high-score" id="go-high">HI-SCORE 0</p>
-      <button class="btn" id="retry-btn">TRY AGAIN</button>
-      <button class="btn" id="menu-btn" style="background:#4488cc; margin-left: 8px;">MENU</button>
+      <div class="btn-row">
+        <button class="btn" id="retry-btn">TRY AGAIN</button>
+        <button class="btn" id="menu-btn" style="background:#4488cc;">MENU</button>
+      </div>
     </div>
   </div>
 
@@ -417,22 +524,34 @@ const livesEl = document.querySelector('#lives span');
 const speedLabel = document.getElementById('speed-label');
 const levelLabel = document.getElementById('level-label');
 const airBanner = document.getElementById('air-banner');
+const crouchBanner = document.getElementById('crouch-banner');
 const levelUpBanner = document.getElementById('level-up-banner');
 const crashFlash = document.getElementById('crash-flash');
 const comboEl = document.getElementById('combo');
 const finalScoreEl = document.getElementById('final-score');
 const menuHigh = document.getElementById('menu-high');
 const goHigh = document.getElementById('go-high');
+const muteBtn = document.getElementById('mute-btn');
+const pauseBtn = document.getElementById('pause-btn');
+const pauseMenu = document.getElementById('pause-menu');
+const resumeBtn = document.getElementById('resume-btn');
+const pauseMenuBtn = document.getElementById('pause-menu-btn');
 
 // Mobile Detection & Dynamic Help Text
 const isMobile = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
+function vibrate(pattern) {
+  if (isMobile && navigator.vibrate) {
+    try { navigator.vibrate(pattern); } catch (_) {}
+  }
+}
+
 // ─── Menu Instructions System ───────────────────────────────
 const instructions = [
   "WELCOME TO SKI GAME",
-  isMobile ? "DRAG LEFT/RIGHT TO CARVE" : "USE ARROWS OR A/D TO STEER",
-  "HOLD SPACE TO CROUCH & CHARGE JUMP",
-  "RELEASE ON GREEN ZONE FOR SUPER JUMP!",
+  isMobile ? "DRAG LEFT/RIGHT TO CARVE & SPIN" : "USE ARROWS OR A/D TO STEER",
+  isMobile ? "SWIPE DOWN TO CROUCH & CHARGE" : "HOLD SPACE TO CROUCH & CHARGE JUMP",
+  isMobile ? "SWIPE UP ON GREEN ZONE FOR SUPER JUMP!" : "RELEASE ON GREEN ZONE FOR SUPER JUMP!",
   "DODGE TREES & OTHER SKIERS",
   "AIR TIME & LANDINGS GIVE BONUSES",
   "10 CRAFTED COURSES — BEAT THE CLOCK!",
@@ -572,9 +691,14 @@ const state = {
   difficulty: 1,
   keys: { left: false, right: false, space: false },
   lastPointerX: 0,
+  lastPointerY: 0,
   touchDeltaX: 0,
   touchActive: false,
+  activePointerId: null,
+  touchTrail: [],
+  swipeCooldownUntil: 0,
   isCrouching: false,
+  crouchFromTouch: false,
   crouchAmount: 0,
   crouchChargeTime: 0,
   isManualJump: false,
@@ -998,20 +1122,39 @@ function speedForLevel(level) {
 menuHigh.textContent = `HI-SCORE ${Math.floor(state.highScore)}`;
 
 // ─── Three.js setup (low-res pixel look) ────────────────────
-const PIXEL_SCALE = 3; // render at 1/3 resolution then upscale
+function getPixelScale() {
+  return window.innerWidth < 500 ? 2 : 3;
+}
+
+function getCameraLayout() {
+  const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+  const portraitT = Math.max(0, Math.min(1, (1.0 - aspect) / 0.55));
+  return {
+    aspect,
+    portraitT,
+    fov: 68 + portraitT * 20,           // 68° desktop -> 88° narrow portrait
+    camZ: 12.5 + portraitT * 3.0,       // 12.5 -> 15.5
+    camYBase: 9.2 + portraitT * 1.6,    // 9.2 -> 10.8
+    camFollow: 0.5 + portraitT * 0.35,  // 0.50 -> 0.85 so edge steering stays on-screen
+    lookFollow: 0.25 + portraitT * 0.40 // 0.25 -> 0.65
+  };
+}
+
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0x6a9fd4, 0.011);
 
 // Steeper FOV + high chase cam for downhill vanishing-point feel
-const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 300);
-camera.position.set(0, 9.5, 13);
+const initLayout = getCameraLayout();
+const initPixelScale = getPixelScale();
+const camera = new THREE.PerspectiveCamera(initLayout.fov, initLayout.aspect, 0.1, 300);
+camera.position.set(0, initLayout.camYBase + 0.3, initLayout.camZ + 0.5);
 camera.lookAt(0, -1.5, -18);
 
 const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false });
 renderer.setPixelRatio(1);
 renderer.setSize(
-  Math.floor(window.innerWidth / PIXEL_SCALE),
-  Math.floor(window.innerHeight / PIXEL_SCALE),
+  Math.floor(window.innerWidth / initPixelScale),
+  Math.floor(window.innerHeight / initPixelScale),
   false
 );
 renderer.domElement.style.width = '100%';
@@ -1048,7 +1191,7 @@ const slopeGeo = new THREE.PlaneGeometry(SLOPE_W, SLOPE_LEN, 1, 1);
 const slopeMat = mat(C.snow);
 const slope = new THREE.Mesh(slopeGeo, slopeMat);
 slope.rotation.x = -Math.PI / 2;
-slope.position.set(0, 0, -SLOPE_LEN / 2 + 16);
+slope.position.set(0, 0, -SLOPE_LEN / 2 + 22);
 track.add(slope);
 
 // Subtle horizontal road bands (OutRun-style alternating shading)
@@ -1078,7 +1221,7 @@ function makeBank(x) {
   const g = new THREE.BoxGeometry(2.5, 1.2, SLOPE_LEN);
   const m = mat(0xb8d4e8);
   const mesh = new THREE.Mesh(g, m);
-  mesh.position.set(x, 0.2, -SLOPE_LEN / 2 + 16);
+  mesh.position.set(x, 0.2, -SLOPE_LEN / 2 + 22);
   track.add(mesh);
   return mesh;
 }
@@ -3480,9 +3623,13 @@ function startGame() {
   state.levelBannerTimer = 0;
   state.lastManualJumpTime = -999;
   state.touchActive = false;
+  state.activePointerId = null;
   state.touchDeltaX = 0;
+  state.touchTrail = [];
+  state.swipeCooldownUntil = 0;
   state.keys.space = false;
   state.isCrouching = false;
+  state.crouchFromTouch = false;
   state.crouchAmount = 0;
   state.crouchChargeTime = 0;
   state.pendingSuperJump = false;
@@ -3492,6 +3639,7 @@ function startGame() {
   player.scale.set(1, 1, 1);
   playerMesh.rotation.y = Math.PI;
   levelUpBanner.style.display = 'none';
+  crouchBanner.style.display = 'none';
 
   const goTitle = document.getElementById('go-title');
   const goSub = document.getElementById('go-subtitle');
@@ -3507,8 +3655,10 @@ function startGame() {
   }
 
   menu.classList.add('hidden');
+  pauseMenu.classList.add('hidden');
   gameover.classList.add('hidden');
   hud.style.display = 'flex';
+  pauseBtn.style.display = 'inline-flex';
   updateHUD();
   state.clock.start();
   sfx.startMusic();
@@ -3516,10 +3666,18 @@ function startGame() {
 
 function endGame() {
   state.mode = 'gameover';
+  state.touchActive = false;
+  state.activePointerId = null;
+  state.touchDeltaX = 0;
+  state.touchTrail = [];
+  state.crouchFromTouch = false;
   updateHigh();
   finalScoreEl.textContent = String(Math.floor(state.score));
   hud.style.display = 'none';
+  pauseBtn.style.display = 'none';
+  pauseMenu.classList.add('hidden');
   airBanner.style.display = 'none';
+  crouchBanner.style.display = 'none';
   levelUpBanner.style.display = 'none';
   gameover.classList.remove('hidden');
   const goTitle = document.getElementById('go-title');
@@ -3533,8 +3691,16 @@ function winGame() {
   state.score += 5000;
   updateHigh();
   state.mode = 'gameover';
+  state.touchActive = false;
+  state.activePointerId = null;
+  state.touchDeltaX = 0;
+  state.touchTrail = [];
+  state.crouchFromTouch = false;
   hud.style.display = 'none';
+  pauseBtn.style.display = 'none';
+  pauseMenu.classList.add('hidden');
   airBanner.style.display = 'none';
+  crouchBanner.style.display = 'none';
   levelUpBanner.style.display = 'none';
   gameover.classList.remove('hidden');
   const goTitle = document.getElementById('go-title');
@@ -3548,15 +3714,51 @@ function winGame() {
 
 function showMenu() {
   state.mode = 'menu';
+  state.touchActive = false;
+  state.activePointerId = null;
+  state.touchDeltaX = 0;
+  state.touchTrail = [];
+  state.crouchFromTouch = false;
   updateHigh();
   hud.style.display = 'none';
+  pauseBtn.style.display = 'none';
+  pauseMenu.classList.add('hidden');
   airBanner.style.display = 'none';
+  crouchBanner.style.display = 'none';
   levelUpBanner.style.display = 'none';
   gameover.classList.add('hidden');
   menu.classList.remove('hidden');
   clearObjects();
   sfx.stopMusic();
   startInstructions();
+}
+
+function pauseGame() {
+  if (state.mode !== 'play') return;
+  state.mode = 'paused';
+  state.touchActive = false;
+  state.activePointerId = null;
+  state.touchDeltaX = 0;
+  state.touchTrail = [];
+  state.keys.left = false;
+  state.keys.right = false;
+  state.keys.space = false;
+  pauseBtn.style.display = 'none';
+  pauseMenu.classList.remove('hidden');
+  sfx.stopMusic();
+  if (sfx.ctx && sfx.ctx.state === 'running') {
+    sfx.ctx.suspend().catch(() => {});
+  }
+}
+
+function resumeGame() {
+  if (state.mode !== 'paused') return;
+  state.mode = 'play';
+  pauseMenu.classList.add('hidden');
+  pauseBtn.style.display = 'inline-flex';
+  state.clock.getDelta();
+  sfx.init();
+  sfx.startMusic();
 }
 
 function levelUp() {
@@ -3631,6 +3833,7 @@ function crash() {
   state.velY = 0;
   state.onGround = true;
   state.isCrouching = false;
+  state.crouchFromTouch = false;
   state.crouchAmount = 0;
   state.crouchChargeTime = 0;
   state.pendingSuperJump = false;
@@ -3639,6 +3842,7 @@ function crash() {
   state.playerYaw = 0;
   playerMesh.rotation.y = Math.PI;
   airBanner.style.display = 'none';
+  crouchBanner.style.display = 'none';
 
   crashFlash.style.opacity = '0.55';
   setTimeout(() => { crashFlash.style.opacity = '0'; }, 180);
@@ -3647,6 +3851,7 @@ function crash() {
 
   updateHUD();
   sfx.playCrash();
+  vibrate(80);
   if (hadHalf) {
     showCombo('CRASH! LOST 1½ HEARTS!', 1400);
   }
@@ -3698,21 +3903,24 @@ function isPlayerInBoostZone() {
   return null;
 }
 
-function startCrouch() {
+function startCrouch(fromTouch = false) {
   if (state.mode !== 'play') return;
-  state.keys.space = true;
-  if (state.onGround) {
+  if (!fromTouch) state.keys.space = true;
+  if (state.onGround && !state.isCrouching) {
     state.isCrouching = true;
     state.crouchChargeTime = 0;
+    state.crouchFromTouch = fromTouch;
   }
 }
 
-function releaseJump() {
+function releaseJump(fromTouch = false) {
   if (state.mode !== 'play') return;
-  state.keys.space = false;
+  if (!fromTouch) state.keys.space = false;
 
   if (state.onGround && state.isCrouching) {
     state.isCrouching = false;
+    state.crouchFromTouch = false;
+    crouchBanner.style.display = 'none';
     const isCharged = state.crouchChargeTime >= 0.08; // responsive charge
     const boostRamp = isPlayerInBoostZone();
 
@@ -3728,6 +3936,7 @@ function releaseJump() {
       state.airTime = 0;
       state.cumulativeAirRotation = 0;
       sfx.playJump(true);
+      vibrate([25, 30, 45]);
 
       const superPts = Math.floor(state.speed * 4.0);
       state.score += superPts;
@@ -3743,9 +3952,11 @@ function releaseJump() {
       state.airTime = 0;
       state.cumulativeAirRotation = 0;
       sfx.playJump(false);
+      vibrate(15);
     }
   } else {
     state.isCrouching = false;
+    state.crouchFromTouch = false;
   }
 }
 
@@ -3762,12 +3973,25 @@ window.addEventListener('keydown', (e) => {
     }
   }
 
+  if (e.code === 'KeyP') {
+    if (state.mode === 'play') {
+      pauseGame();
+      e.preventDefault();
+      return;
+    }
+    if (state.mode === 'paused') {
+      resumeGame();
+      e.preventDefault();
+      return;
+    }
+  }
+
   if (e.code === 'ArrowLeft' || e.code === 'KeyA') { state.keys.left = true; e.preventDefault(); }
   if (e.code === 'ArrowRight' || e.code === 'KeyD') { state.keys.right = true; e.preventDefault(); }
   if (e.code === 'Space') {
     if (state.mode === 'play') {
       if (!e.repeat && !state.keys.space) {
-        startCrouch();
+        startCrouch(false);
       }
       e.preventDefault();
       return;
@@ -3788,53 +4012,104 @@ window.addEventListener('keyup', (e) => {
   if (e.code === 'ArrowRight' || e.code === 'KeyD') state.keys.right = false;
   if (e.code === 'Space') {
     if (state.mode === 'play') {
-      releaseJump();
+      releaseJump(false);
       e.preventDefault();
     }
   }
 });
 
-// Mobile Pointer/Touch Steering & Start handlers
+function isButtonTarget(target) {
+  const el = target instanceof Element ? target : target?.parentElement;
+  return Boolean(el && el.closest('button'));
+}
+
+// Mobile Pointer/Touch Steering, Swipe Jump & Start handlers
 window.addEventListener('pointerdown', (e) => {
+  if (isButtonTarget(e.target)) {
+    sfx.init();
+    return;
+  }
   sfx.init();
-  
+
   if (state.mode === 'menu') {
     startGame();
     e.preventDefault();
     return;
   }
-  
+
   if (state.mode === 'play') {
-    if (e.target.tagName === 'BUTTON') return;
+    if (state.touchActive && state.activePointerId !== null) return;
     state.touchActive = true;
+    state.activePointerId = e.pointerId;
     state.lastPointerX = e.clientX;
+    state.lastPointerY = e.clientY;
     state.touchDeltaX = 0;
+    state.touchTrail = [{ x: e.clientX, y: e.clientY, t: performance.now() }];
   }
 });
 
 window.addEventListener('pointermove', (e) => {
-  if (state.mode === 'play' && state.touchActive) {
-    const currentX = e.clientX;
-    state.touchDeltaX += currentX - state.lastPointerX;
-    state.lastPointerX = currentX;
+  if (state.mode !== 'play' || !state.touchActive || e.pointerId !== state.activePointerId) return;
+
+  const currentX = e.clientX;
+  const currentY = e.clientY;
+  state.touchDeltaX += currentX - state.lastPointerX;
+  state.lastPointerX = currentX;
+  state.lastPointerY = currentY;
+
+  const now = performance.now();
+  const SWIPE_DIST = 34;
+  const SWIPE_MAX_MS = 260;
+  state.touchTrail.push({ x: currentX, y: currentY, t: now });
+  while (state.touchTrail.length > 1 && (now - state.touchTrail[0].t) > SWIPE_MAX_MS) {
+    state.touchTrail.shift();
+  }
+
+  if (state.onGround && now >= state.swipeCooldownUntil) {
+    for (let i = state.touchTrail.length - 2; i >= 0; i--) {
+      const s = state.touchTrail[i];
+      const dx = currentX - s.x;
+      const dy = currentY - s.y;
+      if (Math.abs(dy) >= SWIPE_DIST && Math.abs(dy) >= Math.abs(dx) * 0.75) {
+        if (dy > 0) {
+          if (!state.isCrouching) {
+            startCrouch(true);
+            vibrate(15);
+          }
+        } else {
+          // Strictly require crouching before swipe-up triggers a jump
+          if (state.isCrouching) {
+            releaseJump(true);
+          }
+        }
+        state.touchTrail = [{ x: currentX, y: currentY, t: now }];
+        state.swipeCooldownUntil = now + 60;
+        break;
+      }
+    }
   }
 });
 
 window.addEventListener('pointerup', (e) => {
-  if (state.mode === 'play') {
+  if (e.pointerId === state.activePointerId) {
     state.touchActive = false;
+    state.activePointerId = null;
     state.touchDeltaX = 0;
+    state.touchTrail = [];
   }
 });
 
 window.addEventListener('pointercancel', (e) => {
-  if (state.mode === 'play') {
+  if (e.pointerId === state.activePointerId) {
     state.touchActive = false;
+    state.activePointerId = null;
     state.touchDeltaX = 0;
+    state.touchTrail = [];
   }
 });
 
-menu.addEventListener('click', () => {
+menu.addEventListener('click', (e) => {
+  if (isButtonTarget(e.target)) return;
   if (state.mode === 'menu') {
     sfx.init();
     startGame();
@@ -3842,54 +4117,86 @@ menu.addEventListener('click', () => {
 });
 document.getElementById('retry-btn').addEventListener('click', () => { sfx.init(); startGame(); });
 document.getElementById('menu-btn').addEventListener('click', () => { sfx.init(); showMenu(); });
+pauseBtn.addEventListener('click', () => { sfx.init(); pauseGame(); });
+resumeBtn.addEventListener('click', () => { resumeGame(); });
+pauseMenuBtn.addEventListener('click', () => { sfx.init(); showMenu(); });
 
-document.getElementById('mute-btn').addEventListener('click', () => {
+function updateMuteButton() {
+  muteBtn.textContent = sfx.isMuted ? 'MUSIC: OFF' : 'MUSIC: ON';
+  muteBtn.classList.toggle('muted', sfx.isMuted);
+}
+
+muteBtn.addEventListener('click', () => {
+  sfx.init();
   sfx.toggleMute();
-  document.getElementById('mute-btn').textContent = sfx.isMuted ? 'MUSIC: OFF' : 'MUSIC: ON';
+  updateMuteButton();
+});
+updateMuteButton();
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && state.mode === 'play') {
+    pauseGame();
+  }
+});
+window.addEventListener('pagehide', () => {
+  if (state.mode === 'play') {
+    pauseGame();
+  }
 });
 
 // ─── Resize ─────────────────────────────────────────────────
 function onResize() {
-  const w = Math.floor(window.innerWidth / PIXEL_SCALE);
-  const h = Math.floor(window.innerHeight / PIXEL_SCALE);
-  camera.aspect = window.innerWidth / window.innerHeight;
+  const pixelScale = getPixelScale();
+  const layout = getCameraLayout();
+  const w = Math.floor(window.innerWidth / pixelScale);
+  const h = Math.floor(window.innerHeight / pixelScale);
+  camera.fov = layout.fov;
+  camera.aspect = layout.aspect;
   camera.updateProjectionMatrix();
   renderer.setSize(w, h, false);
 }
 window.addEventListener('resize', onResize);
+window.addEventListener('orientationchange', onResize);
+onResize();
 
 // ─── Main loop ──────────────────────────────────────────────
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(state.clock.getDelta(), 0.05);
-  state.anim += dt;
+
+  if (state.mode !== 'paused') {
+    state.anim += dt;
+  }
 
   if (state.mode === 'play') {
     tickPlay(dt);
-  } else {
-    // idle bob on menu
+  } else if (state.mode !== 'paused') {
+    // idle bob on menu / gameover
+    const camLayout = getCameraLayout();
     player.position.set(0, Math.sin(state.anim * 2) * 0.15, 0);
     player.rotation.y = Math.sin(state.anim * 0.8) * 0.3;
     shadow.position.set(0, 0.02, 0);
     shadow.scale.set(0.75, 1.35, 1);
     shadow.material.opacity = 0.5;
-    camera.position.set(0, 9.5, 13);
+    camera.position.set(0, camLayout.camYBase + 0.3, camLayout.camZ + 0.5);
     camera.lookAt(0, -1.5, -18);
     // gentle mountain drift on menu
     scrollMountains(8 * dt);
   }
 
-  // snow flakes always
-  for (const f of flakes) {
-    f.position.y -= f.userData.fall * dt;
-    f.position.x += f.userData.drift * dt;
-    f.position.z += (state.mode === 'play' ? state.speed * 0.35 : 5) * dt;
-    if (f.position.y < 0) {
-      f.position.y = 10 + Math.random() * 5;
-      f.position.x = state.playerX + (Math.random() - 0.5) * 28;
-      f.position.z = -20 - Math.random() * 60;
+  // snow flakes always when not paused
+  if (state.mode !== 'paused') {
+    for (const f of flakes) {
+      f.position.y -= f.userData.fall * dt;
+      f.position.x += f.userData.drift * dt;
+      f.position.z += (state.mode === 'play' ? state.speed * 0.35 : 5) * dt;
+      if (f.position.y < 0) {
+        f.position.y = 10 + Math.random() * 5;
+        f.position.x = state.playerX + (Math.random() - 0.5) * 28;
+        f.position.z = -20 - Math.random() * 60;
+      }
+      if (f.position.z > 20) f.position.z = -80;
     }
-    if (f.position.z > 20) f.position.z = -80;
   }
 
   // blink invincibility
@@ -4003,6 +4310,22 @@ function tickPlay(dt) {
   // Track charge time while crouching on the ground
   if (state.onGround && state.isCrouching) {
     state.crouchChargeTime += dt;
+  }
+
+  // Touch crouch HUD prompt
+  if (state.onGround && state.isCrouching && state.crouchFromTouch) {
+    crouchBanner.style.display = 'block';
+    if (state.crouchChargeTime >= 0.08 && isPlayerInBoostZone()) {
+      crouchBanner.textContent = '★ SWIPE UP! SUPER JUMP! ★';
+      crouchBanner.style.color = '#ffee00';
+      crouchBanner.style.textShadow = '2px 2px 0 #000, 0 0 12px #ffee00';
+    } else {
+      crouchBanner.textContent = 'CROUCHED — SWIPE UP TO JUMP';
+      crouchBanner.style.color = '#55ff77';
+      crouchBanner.style.textShadow = '2px 2px 0 #000, 0 0 10px #55ff77';
+    }
+  } else {
+    crouchBanner.style.display = 'none';
   }
 
   // Visual crouch squash & stretch
@@ -4186,6 +4509,7 @@ function tickPlay(dt) {
           state.onGround = false;
           state.isManualJump = false;
           state.isCrouching = false;
+          state.crouchFromTouch = false;
           state.velY = 8 + state.speed * 0.12;
           state.airTime = 0;
           state.cumulativeAirRotation = 0;
@@ -4231,12 +4555,13 @@ function tickPlay(dt) {
   if (state.crashCooldown > 0) state.crashCooldown -= dt;
 
   // Camera: high chase, looking down the pitched run
-  const camTargetX = state.playerX * 0.5;
+  const camLayout = getCameraLayout();
+  const camTargetX = state.playerX * camLayout.camFollow;
   camera.position.x += (camTargetX - camera.position.x) * 4 * dt;
-  camera.position.y = 9.2 + state.playerY * 0.35;
-  camera.position.z = 12.5;
+  camera.position.y = camLayout.camYBase + state.playerY * 0.35;
+  camera.position.z = camLayout.camZ;
   // Look toward a point lower & further down the slope for downhill perspective
-  camera.lookAt(state.playerX * 0.25, -2.2 + state.playerY * 0.4, -22);
+  camera.lookAt(state.playerX * camLayout.lookFollow, -2.2 + state.playerY * 0.4, -22);
 
   scene.fog.density = 0.01 + state.level * 0.0003;
 
