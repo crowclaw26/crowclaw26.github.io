@@ -192,6 +192,27 @@
       max-width: 92vw;
     }
 
+    #tip-banner {
+      position: fixed;
+      bottom: calc(114px + env(safe-area-inset-bottom, 0px));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 45;
+      font-size: clamp(9px, 2.7vw, 12px);
+      line-height: 1.6;
+      color: #88ffff;
+      background: rgba(10, 10, 26, 0.78);
+      border: 2px solid #44e0ff;
+      padding: 8px 12px;
+      box-shadow: 3px 3px 0 #000;
+      text-shadow: 2px 2px 0 #000;
+      display: none;
+      pointer-events: none;
+      text-align: center;
+      max-width: 90vw;
+      width: max-content;
+    }
+
     @keyframes pulse {
       from { transform: translateX(-50%) scale(1); }
       to { transform: translateX(-50%) scale(1.08); }
@@ -423,6 +444,7 @@
   <div id="crash-flash"></div>
   <div id="air-banner">AIR TIME!</div>
   <div id="crouch-banner">CROUCHED — SWIPE UP TO JUMP</div>
+  <div id="tip-banner"></div>
 
   <div id="hud">
     <div class="left">
@@ -525,6 +547,7 @@ const speedLabel = document.getElementById('speed-label');
 const levelLabel = document.getElementById('level-label');
 const airBanner = document.getElementById('air-banner');
 const crouchBanner = document.getElementById('crouch-banner');
+const tipBanner = document.getElementById('tip-banner');
 const levelUpBanner = document.getElementById('level-up-banner');
 const crashFlash = document.getElementById('crash-flash');
 const comboEl = document.getElementById('combo');
@@ -699,6 +722,7 @@ const state = {
   swipeCooldownUntil: 0,
   isCrouching: false,
   crouchFromTouch: false,
+  showCrouchHelp: false,
   crouchAmount: 0,
   crouchChargeTime: 0,
   isManualJump: false,
@@ -707,10 +731,17 @@ const state = {
   nextSpawnZ: -30,
   crashCooldown: 0,
   levelBannerTimer: 0,
+  tipTimer: 0,
   pendingSuperJump: false,
   lastManualJumpTime: -999,
   clock: new THREE.Clock(),
   anim: 0,
+};
+
+const tips = {
+  touchCrouchCount: 0,
+  shownRampTip: false,
+  shownHealthTip: false,
 };
 
 const N = {
@@ -3630,8 +3661,10 @@ function startGame() {
   state.keys.space = false;
   state.isCrouching = false;
   state.crouchFromTouch = false;
+  state.showCrouchHelp = false;
   state.crouchAmount = 0;
   state.crouchChargeTime = 0;
+  state.tipTimer = 0;
   state.pendingSuperJump = false;
   state.isManualJump = false;
   player.position.set(0, 0, 0);
@@ -3640,6 +3673,7 @@ function startGame() {
   playerMesh.rotation.y = Math.PI;
   levelUpBanner.style.display = 'none';
   crouchBanner.style.display = 'none';
+  tipBanner.style.display = 'none';
 
   const goTitle = document.getElementById('go-title');
   const goSub = document.getElementById('go-subtitle');
@@ -3671,6 +3705,8 @@ function endGame() {
   state.touchDeltaX = 0;
   state.touchTrail = [];
   state.crouchFromTouch = false;
+  state.showCrouchHelp = false;
+  state.tipTimer = 0;
   updateHigh();
   finalScoreEl.textContent = String(Math.floor(state.score));
   hud.style.display = 'none';
@@ -3678,6 +3714,7 @@ function endGame() {
   pauseMenu.classList.add('hidden');
   airBanner.style.display = 'none';
   crouchBanner.style.display = 'none';
+  tipBanner.style.display = 'none';
   levelUpBanner.style.display = 'none';
   gameover.classList.remove('hidden');
   const goTitle = document.getElementById('go-title');
@@ -3696,11 +3733,14 @@ function winGame() {
   state.touchDeltaX = 0;
   state.touchTrail = [];
   state.crouchFromTouch = false;
+  state.showCrouchHelp = false;
+  state.tipTimer = 0;
   hud.style.display = 'none';
   pauseBtn.style.display = 'none';
   pauseMenu.classList.add('hidden');
   airBanner.style.display = 'none';
   crouchBanner.style.display = 'none';
+  tipBanner.style.display = 'none';
   levelUpBanner.style.display = 'none';
   gameover.classList.remove('hidden');
   const goTitle = document.getElementById('go-title');
@@ -3719,12 +3759,15 @@ function showMenu() {
   state.touchDeltaX = 0;
   state.touchTrail = [];
   state.crouchFromTouch = false;
+  state.showCrouchHelp = false;
+  state.tipTimer = 0;
   updateHigh();
   hud.style.display = 'none';
   pauseBtn.style.display = 'none';
   pauseMenu.classList.add('hidden');
   airBanner.style.display = 'none';
   crouchBanner.style.display = 'none';
+  tipBanner.style.display = 'none';
   levelUpBanner.style.display = 'none';
   gameover.classList.add('hidden');
   menu.classList.remove('hidden');
@@ -3795,6 +3838,12 @@ function showCombo(msg, duration = 1200) {
   }, duration);
 }
 
+function showTip(msg, duration = 4.0) {
+  tipBanner.textContent = msg;
+  tipBanner.style.display = 'block';
+  state.tipTimer = duration;
+}
+
 function awardSpinHeart(deg, totalBonus, isBackward) {
   const heartGain = deg >= 695 ? 1 : (deg >= 335 ? 0.5 : 0);
   if (heartGain > 0 && state.lives < 3) {
@@ -3834,6 +3883,7 @@ function crash() {
   state.onGround = true;
   state.isCrouching = false;
   state.crouchFromTouch = false;
+  state.showCrouchHelp = false;
   state.crouchAmount = 0;
   state.crouchChargeTime = 0;
   state.pendingSuperJump = false;
@@ -3854,6 +3904,10 @@ function crash() {
   vibrate(80);
   if (hadHalf) {
     showCombo('CRASH! LOST 1½ HEARTS!', 1400);
+  }
+  if (!tips.shownHealthTip && state.lives > 0) {
+    tips.shownHealthTip = true;
+    showTip('TIP: DO A 360° OR BIGGER SPIN OFF RAMPS TO RESTORE HEALTH!', 4.5);
   }
   if (state.lives <= 0) {
     setTimeout(endGame, 400);
@@ -3910,6 +3964,12 @@ function startCrouch(fromTouch = false) {
     state.isCrouching = true;
     state.crouchChargeTime = 0;
     state.crouchFromTouch = fromTouch;
+    if (fromTouch) {
+      tips.touchCrouchCount += 1;
+      state.showCrouchHelp = tips.touchCrouchCount <= 3;
+    } else {
+      state.showCrouchHelp = false;
+    }
   }
 }
 
@@ -3920,6 +3980,7 @@ function releaseJump(fromTouch = false) {
   if (state.onGround && state.isCrouching) {
     state.isCrouching = false;
     state.crouchFromTouch = false;
+    state.showCrouchHelp = false;
     crouchBanner.style.display = 'none';
     const isCharged = state.crouchChargeTime >= 0.08; // responsive charge
     const boostRamp = isPlayerInBoostZone();
@@ -3928,6 +3989,7 @@ function releaseJump(fromTouch = false) {
       // Super Jump triggered on the green approach pad!
       boostRamp.used = true;
       boostRamp.mesh.userData.used = true;
+      tips.shownRampTip = true;
       state.pendingSuperJump = false;
 
       state.onGround = false;
@@ -3957,6 +4019,7 @@ function releaseJump(fromTouch = false) {
   } else {
     state.isCrouching = false;
     state.crouchFromTouch = false;
+    state.showCrouchHelp = false;
   }
 }
 
@@ -4228,6 +4291,13 @@ function tickPlay(dt) {
     state.levelBannerTimer -= dt;
     if (state.levelBannerTimer <= 0) levelUpBanner.style.display = 'none';
   }
+  if (state.tipTimer > 0) {
+    state.tipTimer -= dt;
+    if (state.tipTimer <= 0) {
+      state.tipTimer = 0;
+      tipBanner.style.display = 'none';
+    }
+  }
 
   // Speed locked to level
   state.speed = speedForLevel(state.level);
@@ -4256,9 +4326,9 @@ function tickPlay(dt) {
       emitSpray(Math.sign(steerInput), state.speed);
     }
   } else if (!state.isManualJump) {
-    const rotSpeed = 7.5; // radians per second
+    const rotSpeed = 9.0; // radians per second
     if (state.touchActive) {
-      const airSensitivity = 0.015; // radians per pixel
+      const airSensitivity = 0.018; // radians per pixel
       let yawChange = -state.touchDeltaX * airSensitivity;
       steerInput = (state.touchDeltaX * airSensitivity) / (rotSpeed * dt);
       steerInput = Math.max(-1.5, Math.min(1.5, steerInput));
@@ -4310,10 +4380,16 @@ function tickPlay(dt) {
   // Track charge time while crouching on the ground
   if (state.onGround && state.isCrouching) {
     state.crouchChargeTime += dt;
+    if (state.crouchFromTouch && state.crouchChargeTime >= 3.0) {
+      state.isCrouching = false;
+      state.crouchFromTouch = false;
+      state.showCrouchHelp = false;
+      state.crouchChargeTime = 0;
+    }
   }
 
-  // Touch crouch HUD prompt
-  if (state.onGround && state.isCrouching && state.crouchFromTouch) {
+  // Touch crouch HUD prompt (first 3 crouches only)
+  if (state.onGround && state.isCrouching && state.crouchFromTouch && state.showCrouchHelp) {
     crouchBanner.style.display = 'block';
     if (state.crouchChargeTime >= 0.08 && isPlayerInBoostZone()) {
       crouchBanner.textContent = '★ SWIPE UP! SUPER JUMP! ★';
@@ -4510,10 +4586,16 @@ function tickPlay(dt) {
           state.isManualJump = false;
           state.isCrouching = false;
           state.crouchFromTouch = false;
+          state.showCrouchHelp = false;
           state.velY = 8 + state.speed * 0.12;
           state.airTime = 0;
           state.cumulativeAirRotation = 0;
           sfx.playJump(false);
+
+          if (!tips.shownRampTip) {
+            tips.shownRampTip = true;
+            showTip('TIP: JUMP IN THE GREEN ZONE FOR A BIGGER LEAP!', 4.0);
+          }
 
           const jumpPts = Math.floor(state.speed * 1.2);
           state.score += jumpPts;
