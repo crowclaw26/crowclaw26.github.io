@@ -245,6 +245,11 @@
 
     .menu.hidden { display: none; }
 
+    #menu {
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
     .menu h1 {
       font-size: clamp(18px, 4vw, 36px);
       color: #ff6b9d;
@@ -758,6 +763,7 @@ const sfx = {
   nextNoteTime: 0,
   currentStep: 0,
   isMuted: false,
+  unlocked: false,
   tempo: 132, // BPM
   noiseBuffer: null,
 
@@ -816,10 +822,35 @@ const sfx = {
 
   init() {
     if (!this.ctx) {
-      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      this.ctx = new AudioCtx();
     }
-    if (this.ctx.state === 'suspended') {
-      this.ctx.resume();
+    if (this.ctx.state !== 'running') {
+      this.ctx.resume().then(() => {
+        if (this.ctx.state === 'running' && state.mode === 'play' && !this.isMuted) {
+          if (!this.musicInterval) {
+            this.startMusic();
+          } else {
+            if (this.nextNoteTime < this.ctx.currentTime - 0.1) {
+              this.nextNoteTime = this.ctx.currentTime + 0.02;
+            }
+            this.scheduler();
+          }
+        }
+      }).catch(() => {});
+    }
+    if (!this.unlocked && this.ctx) {
+      try {
+        const b = this.ctx.createBuffer(1, 1, 22050);
+        const src = this.ctx.createBufferSource();
+        src.buffer = b;
+        src.connect(this.ctx.destination);
+        src.start(0);
+        if (this.ctx.state === 'running') {
+          this.unlocked = true;
+        }
+      } catch (_) {}
     }
     if (!this.noiseBuffer && this.ctx) {
       const bufferSize = Math.floor(this.ctx.sampleRate * 0.1);
@@ -836,8 +867,9 @@ const sfx = {
     this.init();
     if (!this.ctx || this.musicInterval || this.isMuted) return;
 
-    this.nextNoteTime = this.ctx.currentTime;
+    this.nextNoteTime = this.ctx.currentTime + 0.02;
     this.currentStep = 0;
+    this.scheduler();
 
     // Scheduler tick every 75ms
     this.musicInterval = setInterval(() => {
@@ -862,8 +894,13 @@ const sfx = {
   },
 
   scheduler() {
+    if (!this.ctx || this.isMuted || this.ctx.state !== 'running') return;
     const scheduleAheadTime = 0.2; // How far ahead to schedule audio (seconds)
     const stepDuration = 60.0 / this.tempo / 2; // Eighth notes
+
+    if (this.nextNoteTime < this.ctx.currentTime - 0.1) {
+      this.nextNoteTime = this.ctx.currentTime + 0.02;
+    }
 
     while (this.nextNoteTime < this.ctx.currentTime + scheduleAheadTime) {
       this.scheduleNote(this.currentStep, this.nextNoteTime);
@@ -4086,6 +4123,15 @@ function isButtonTarget(target) {
   return Boolean(el && el.closest('button'));
 }
 
+function unlockAudioOnGesture() {
+  if (state.mode === 'paused') return;
+  if (sfx.ctx && sfx.ctx.state === 'running' && sfx.unlocked) return;
+  sfx.init();
+}
+window.addEventListener('touchend', unlockAudioOnGesture, { passive: true });
+window.addEventListener('pointerup', unlockAudioOnGesture, { passive: true });
+window.addEventListener('click', unlockAudioOnGesture, { passive: true });
+
 // Mobile Pointer/Touch Steering, Swipe Jump & Start handlers
 window.addEventListener('pointerdown', (e) => {
   if (isButtonTarget(e.target)) {
@@ -4093,12 +4139,6 @@ window.addEventListener('pointerdown', (e) => {
     return;
   }
   sfx.init();
-
-  if (state.mode === 'menu') {
-    startGame();
-    e.preventDefault();
-    return;
-  }
 
   if (state.mode === 'play') {
     if (state.touchActive && state.activePointerId !== null) return;
@@ -4180,7 +4220,7 @@ menu.addEventListener('click', (e) => {
 });
 document.getElementById('retry-btn').addEventListener('click', () => { sfx.init(); startGame(); });
 document.getElementById('menu-btn').addEventListener('click', () => { sfx.init(); showMenu(); });
-pauseBtn.addEventListener('click', () => { sfx.init(); pauseGame(); });
+pauseBtn.addEventListener('click', () => { pauseGame(); });
 resumeBtn.addEventListener('click', () => { resumeGame(); });
 pauseMenuBtn.addEventListener('click', () => { sfx.init(); showMenu(); });
 
